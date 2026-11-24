@@ -38,11 +38,11 @@ OPERATORS = {'>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operat
 MIRRORED  = {'>': '<', '>=': '<=', '<': '>', '<=': '>='}
 
 # Muon cuts of eta -> mu+ mu- and eta -> mu+ mu- gamma: the acceptance and IsMuonTight, then the
-# cuts chosen step by step by src/ana/scan_cuts.py (S / sqrt(B) of the eta -> mu+ mu- data mass
-# fit), pt > 500 and p > 10000 being the Hlt1DiMuonNoIP thresholds. Every muon daughter must pass
-# each; a non-muon daughter passes. pt and p in MeV; ip_chi2 is -1 where no PV is stored.
-MUON_CUTS = ['2 < eta < 4.5', 'tight_mu > 0.5', 'pnn_mu > 0.85', '0 <= ip_chi2 < 10', 'pt > 500',
-             'p > 10000', 'prb_ghost < 0.05']
+# cut chosen step by step by src/ana/scan_cuts.py (S / sqrt(S + B) of the eta -> mu+ mu- data mass
+# fit), ProbNNmu at the Hlt2ExoticaPrmptDiMuonTurbo threshold; every other quantity stays at the
+# trigger's requirement. Every muon daughter must pass each; a non-muon daughter passes. pt and p
+# in MeV; ip_chi2 is -1 where no PV is stored.
+MUON_CUTS = ['2 < eta < 4.5', 'tight_mu > 0.5', 'pnn_mu > 0.8']
 # eta -> 4mu: the acceptance, then the cut chosen step by step by src/ana/scan_cuts.py
 # (S / sqrt(S + B) of its count estimate), on top of the ntuple's requirements on every muon
 # (ProbNNmu > 0.4, pT > 250 MeV, p > 3 GeV)
