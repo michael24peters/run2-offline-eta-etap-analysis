@@ -39,9 +39,9 @@ def test_steps_are_cumulative_and_in_order():
     steps, _ = selection.cut_steps(toy_tree(), 'tag_dtf_m', selection.TOS_LINES)
     labels = [label for label, _ in steps]
     assert labels[:4] == ['all candidates', 'TOS up to L0', 'TOS up to HLT1', 'TOS up to HLT2']
-    assert labels[4:] == selection.MUON_CUTS
+    assert labels[4:] == selection.MUON_CUTS + [f'photon {cut}' for cut in selection.PHOTON_CUTS]
     assert ak.to_list(dict(steps)['TOS up to HLT2']) == [[True, False], [True, True]]
-    assert ak.to_list(dict(steps)['pnn_mu > 0.9']) == [[True, False], [False, True]]
+    assert ak.to_list(dict(steps)['pnn_mu > 0.85']) == [[True, False], [False, True]]
     assert ak.to_list(steps[-1][1]) == [[True, False], [False, True]]
 
 

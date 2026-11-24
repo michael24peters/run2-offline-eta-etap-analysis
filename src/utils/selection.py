@@ -37,16 +37,18 @@ MUON_CUT_BRANCHES = ['prt_pid', 'prt_px', 'prt_py', 'prt_pz', 'prt_pnn_mu',
 OPERATORS = {'>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
 MIRRORED  = {'>': '<', '>=': '<=', '<': '>', '<=': '>='}
 
-# Muon requirements of the dark-photon ananote (LHCb-ANA-2017-027, Tables 1 and 3), with p at the
-# 2018 Hlt1DiMuonNoIP threshold. Every muon daughter must pass each; a non-muon daughter passes.
-# pt and p in MeV; ip_chi2 is -1 where no PV is stored.
-MUON_CUTS = ['pt > 1000', 'p > 10000', '2 < eta < 4.5', 'pnn_mu > 0.9', 'prb_ghost < 0.2',
-             '0 <= ip_chi2 < 6', 'tight_mu > 0.5']
-# eta -> 4mu: no pT cut, p > 5 GeV, ProbNNmu > 0.6
+# Muon cuts of eta -> mu+ mu- and eta -> mu+ mu- gamma: the acceptance and IsMuonTight, then the
+# cuts chosen step by step by src/ana/scan_cuts.py (S / sqrt(B) of the eta -> mu+ mu- data mass
+# fit), pt > 500 and p > 10000 being the Hlt1DiMuonNoIP thresholds. Every muon daughter must pass
+# each; a non-muon daughter passes. pt and p in MeV; ip_chi2 is -1 where no PV is stored.
+MUON_CUTS = ['2 < eta < 4.5', 'tight_mu > 0.5', 'pnn_mu > 0.85', '0 <= ip_chi2 < 10', 'pt > 500',
+             'p > 10000', 'prb_ghost < 0.05']
+# eta -> 4mu: the muon requirements of the dark-photon ananote (LHCb-ANA-2017-027, Tables 1 and 3)
+# with no pT cut, p > 5 GeV and ProbNNmu > 0.6
 MUON_CUTS_4MU = ['p > 5000', '2 < eta < 4.5', 'pnn_mu > 0.6', 'prb_ghost < 0.2',
                  '0 <= ip_chi2 < 6', 'tight_mu > 0.5']
 # Photon requirements: every photon daughter must pass each; a non-photon daughter passes.
-PHOTON_CUTS = []
+PHOTON_CUTS = ['pt > 650']   # pT [MeV], as LHCb chi_c -> J/psi gamma (arXiv:1204.1462)
 
 # TOS lines per trigger level.
 TOS_LINES = {
