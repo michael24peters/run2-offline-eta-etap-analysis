@@ -138,7 +138,9 @@ tos_lines = selection.TOS_LINES_4MU if is_4mu else selection.TOS_LINES
 muon_cuts = selection.MUON_CUTS_4MU if is_4mu else selection.MUON_CUTS
 if args.muon_cuts is not None:
     muon_cuts = args.muon_cuts
-photon_cuts = selection.PHOTON_CUTS if args.photon_cuts is None else args.photon_cuts
+photon_cuts = selection.PHOTON_CUTS if 'eta2mumugamma' in args.infile.split('/') else []
+if args.photon_cuts is not None:
+    photon_cuts = args.photon_cuts
 if args.tail_prior_factor is None:
     args.tail_prior_factor = TAIL_PRIOR_FACTOR_4MU if is_4mu else TAIL_PRIOR_FACTOR
 if args.sigma_prior_factor is None:

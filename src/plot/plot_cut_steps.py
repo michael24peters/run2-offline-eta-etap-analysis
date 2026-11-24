@@ -17,13 +17,13 @@ each muon cut, each photon cut, then the random candidate, picked among the cand
 the cuts over the whole mass range. The figures apply the fit window first, as a step of its own;
 the last figure is the random candidates in the window. The cuts are selection.cut_steps with
 selection.TOS_LINES and MUON_CUTS, or selection.TOS_LINES_4MU and MUON_CUTS_4MU for an input path
-with an eta2mumumumu segment, and selection.PHOTON_CUTS, as in driver_mass_fit.py; --muon-cuts and
---photon-cuts replace the muon and photon cut lists, each cut a string such as 'pnn_mu > 0.95' or
-'2 < eta < 4.5' (selection.parse_cut). The input is read, selected and histogrammed in
-chunks of selection.STEP_SIZE (cut_utils.iterate_branches), the random candidate of chunk i picked
-with seed selection.SEED + i, as in the drivers. Every figure carries plot_style.sample_label of
-INFILE and a dashed line at the η mass, both with η′ in place of η when the fit window holds the η′
-mass.
+with an eta2mumumumu segment, and selection.PHOTON_CUTS for an input path with an eta2mumugamma
+segment, as in driver_mass_fit.py; --muon-cuts and --photon-cuts replace the muon and photon cut
+lists, each cut a string such as 'pnn_mu > 0.95' or '2 < eta < 4.5' (selection.parse_cut). The
+input is read, selected and histogrammed in chunks of selection.STEP_SIZE
+(cut_utils.iterate_branches), the random candidate of chunk i picked with seed selection.SEED + i,
+as in the drivers. Every figure carries plot_style.sample_label of INFILE and a dashed line at the
+η mass, both with η′ in place of η when the fit window holds the η′ mass.
 
 Usage:
     python src/plot/plot_cut_steps.py INFILE --outdir OUTDIR
@@ -139,7 +139,9 @@ def main():
     muon_cuts = selection.MUON_CUTS_4MU if is_4mu else selection.MUON_CUTS
     if args.muon_cuts is not None:
         muon_cuts = args.muon_cuts
-    photon_cuts = selection.PHOTON_CUTS if args.photon_cuts is None else args.photon_cuts
+    photon_cuts = selection.PHOTON_CUTS if 'eta2mumugamma' in args.infile.split('/') else []
+    if args.photon_cuts is not None:
+        photon_cuts = args.photon_cuts
     fit_window = f'{args.fit_xmin:g} <= {args.mass} < {args.fit_xmax:g}'
 
     # --- Read, select and histogram one chunk of selection.STEP_SIZE at a time ---
