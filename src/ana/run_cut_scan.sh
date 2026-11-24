@@ -16,7 +16,9 @@
 # failed job.
 #
 # Usage:
-#   src/ana/run_cut_scan.sh [--outdir DIR] [--max-events N] [--max-points N]
+#   src/ana/run_cut_scan.sh [--outdir DIR] [--fom sqrt_b|sqrt_s_plus_b] [--max-events N]
+#       [--max-points N]
+# (--fom: the figure of merit that chooses each step, S / sqrt(B) by default; scan_cuts.py)
 
 set -eo pipefail
 cd "$(dirname "$0")/../.."
@@ -31,6 +33,7 @@ while [ $# -gt 0 ]; do
         --outdir) OUT=$2; shift 2 ;;
         --max-events) SCAN_ARGS+=(--max-events "$2"); PLOT_ARGS+=(--max-events "$2"); shift 2 ;;
         --max-points) SCAN_ARGS+=(--max-points "$2"); shift 2 ;;
+        --fom) SCAN_ARGS+=(--fom "$2"); shift 2 ;;
         *) echo "unknown argument: $1"; exit 1 ;;
     esac
 done
