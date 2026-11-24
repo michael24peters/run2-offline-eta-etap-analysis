@@ -10,7 +10,7 @@ defaults):
     mass_<NN>_<cut>.png       from 02 on, the fit window only (--fit-nbins bins): the candidates
                               in the window after every earlier cut, and after this cut too.
                               Figure 02 is the window vs the window and the first cut, and so on.
-    mass_<NN>_<cut>_log.png   the same with a log y axis.
+    mass_log_<NN>_<cut>.png   the same with a log y axis, 01 included.
 
 The cuts are cumulative, in the order of driver_mass_fit.py: [MC match], TOS per trigger level,
 each muon cut, each photon cut, then the random candidate, picked among the candidates that pass
@@ -94,14 +94,15 @@ def plot_pair(ax, edges, before, after, labels, sample, logy=False):
 
 
 def save_pair(outdir, name, edges, before, after, labels, sample, xlabel, pdg_mass):
-    """plot_pair with `pdg_mass` marked, saved as outdir/name.png and outdir/name_log.png."""
-    for logy, suffix in ((False, ''), (True, '_log')):
+    """plot_pair with `pdg_mass` marked, saved as outdir/mass_<name>.png and
+    outdir/mass_log_<name>.png."""
+    for logy, prefix in ((False, 'mass_'), (True, 'mass_log_')):
         fig, ax = plt.subplots()
         plot_pair(ax, edges, before, after, labels, sample, logy=logy)
         ax.axvline(pdg_mass, color=plot_style.COLORS['reference'], linestyle='--')
         ax.set_xlabel(xlabel)
         ax.set_ylabel(plot_style.count_label('Candidates', edges, 'MeV'))
-        plot_style.save_plot(fig, os.path.join(outdir, f'{name}{suffix}.png'))
+        plot_style.save_plot(fig, os.path.join(outdir, f'{prefix}{name}.png'))
         plt.close(fig)
 
 
@@ -192,12 +193,12 @@ def main():
     window = f'fit window {args.fit_xmin:g}–{args.fit_xmax:g} MeV'
 
     # --- Mass: every candidate vs those in the fit window, full range ---
-    save_pair(args.outdir, 'mass_01_fit_window', edges, (full_all, n_all),
+    save_pair(args.outdir, '01_fit_window', edges, (full_all, n_all),
               (full_window, totals[0]), (labels[0], f'+ {window}'), sample, xlabel, pdg_mass)
 
     # --- Mass in the fit window: step i-1 vs step i ---
     for i in range(1, len(labels)):
-        save_pair(args.outdir, f'mass_{i + 1:02d}_{slug(labels[i])}', window_edges,
+        save_pair(args.outdir, f'{i + 1:02d}_{slug(labels[i])}', window_edges,
                   (histograms[i - 1], totals[i - 1]), (histograms[i], totals[i]),
                   (window if i == 1 else 'previous cuts', f'+ {labels[i]}'), sample, xlabel,
                   pdg_mass)
