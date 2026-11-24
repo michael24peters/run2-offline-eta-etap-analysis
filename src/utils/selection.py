@@ -43,10 +43,10 @@ MIRRORED  = {'>': '<', '>=': '<=', '<': '>', '<=': '>='}
 # each; a non-muon daughter passes. pt and p in MeV; ip_chi2 is -1 where no PV is stored.
 MUON_CUTS = ['2 < eta < 4.5', 'tight_mu > 0.5', 'pnn_mu > 0.85', '0 <= ip_chi2 < 10', 'pt > 500',
              'p > 10000', 'prb_ghost < 0.05']
-# eta -> 4mu: the muon requirements of the dark-photon ananote (LHCb-ANA-2017-027, Tables 1 and 3)
-# with no pT cut, p > 5 GeV and ProbNNmu > 0.6
-MUON_CUTS_4MU = ['p > 5000', '2 < eta < 4.5', 'pnn_mu > 0.6', 'prb_ghost < 0.2',
-                 '0 <= ip_chi2 < 6', 'tight_mu > 0.5']
+# eta -> 4mu: the acceptance, then the cut chosen step by step by src/ana/scan_cuts.py
+# (S / sqrt(S + B) of its count estimate), on top of the ntuple's requirements on every muon
+# (ProbNNmu > 0.4, pT > 250 MeV, p > 3 GeV)
+MUON_CUTS_4MU = ['2 < eta < 4.5', 'prb_ghost < 0.1']
 # Photon requirements: every photon daughter must pass each; a non-photon daughter passes.
 PHOTON_CUTS = ['pt > 650']   # pT [MeV], as LHCb chi_c -> J/psi gamma (arXiv:1204.1462)
 
