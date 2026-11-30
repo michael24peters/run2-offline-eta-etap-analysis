@@ -225,7 +225,8 @@ def fit_chain(mc_masses, data_masses, channel, mc_tail_prior=None):
     channel's sigma_init) -> MC DCB (no background, sigma started at the Gaussian sigma; with
     mc_tail_prior, the 'fit' block of a results JSON, the tails started at its values and held
     under its NormalConstraint prior) -> data DCB + Chebyshev (sigma and tails started at the MC
-    DCB values and held under NormalConstraint priors). Every prior has its stdevs times the
+    DCB values and held under NormalConstraint priors; after an invalid MC DCB, started at
+    sigma_init and the default tails, with no prior). Every prior has its stdevs times the
     channel's prior_factor.
 
     Returns {'gauss_mc', 'dcb_mc', 'dcb'}: the result dicts of the three fits.
@@ -248,11 +249,15 @@ def fit_chain(mc_masses, data_masses, channel, mc_tail_prior=None):
                         nL_init=mc_tails[1], alphaR_init=mc_tails[2], nR_init=mc_tails[3],
                         tail_prior=mc_prior, fixed_params=no_background)
 
-    sigma_prior = fit_utils.build_prior_from_result(dcb_mc['fit'], ['sigma'], factor=factor)
-    tail_prior = fit_utils.build_prior_from_result(dcb_mc['fit'], TAIL_PARAMS, factor=factor)
-    alphaL, nL, alphaR, nR = tail_prior[0]
+    # An invalid MC DCB gives no priors: the data DCB starts at sigma_init and the default tails
+    sigma_prior, tail_prior = None, None
+    sigma_init, (alphaL, nL, alphaR, nR) = settings['sigma_init'], (1.5, 2.0, 1.5, 2.0)
+    if dcb_mc['fit']['valid']:
+        sigma_prior = fit_utils.build_prior_from_result(dcb_mc['fit'], ['sigma'], factor=factor)
+        tail_prior = fit_utils.build_prior_from_result(dcb_mc['fit'], TAIL_PARAMS, factor=factor)
+        sigma_init, (alphaL, nL, alphaR, nR) = sigma_prior[0][0], tail_prior[0]
     dcb, _ = fit_dcb(data_masses, xmin=xmin, xmax=xmax, nbins=nbins,
-                     sigma_init=sigma_prior[0][0], alphaL_init=alphaL, nL_init=nL,
+                     sigma_init=sigma_init, alphaL_init=alphaL, nL_init=nL,
                      alphaR_init=alphaR, nR_init=nR, tail_prior=tail_prior,
                      sigma_prior=sigma_prior)
     for result in (gauss_mc, dcb_mc):
