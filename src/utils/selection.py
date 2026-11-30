@@ -47,8 +47,10 @@ MUON_CUTS = ['2 < eta < 4.5', 'tight_mu > 0.5', 'pnn_mu > 0.8']
 # (S / sqrt(S + B) of its count estimate), on top of the ntuple's requirements on every muon
 # (ProbNNmu > 0.4, pT > 250 MeV, p > 3 GeV)
 MUON_CUTS_4MU = ['2 < eta < 4.5', 'prb_ghost < 0.1']
-# Photon requirements: every photon daughter must pass each; a non-photon daughter passes.
-PHOTON_CUTS = ['pt > 650']   # pT [MeV], as LHCb chi_c -> J/psi gamma (arXiv:1204.1462)
+# Photon cuts of eta -> mu+ mu- gamma: chosen step by step by src/ana/scan_cuts.py (S / sqrt(S + B)
+# of the eta -> mu+ mu- gamma data mass fit) on top of MUON_CUTS. Every photon daughter must pass
+# each; a non-photon daughter passes. pt and p in MeV.
+PHOTON_CUTS = ['pt > 600', 'p > 5000']
 
 # TOS lines per trigger level.
 TOS_LINES = {
