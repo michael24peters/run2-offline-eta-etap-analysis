@@ -157,7 +157,7 @@ drop_report, triggers, cutflow, mass_chunks = {}, {}, {}, []
 chunks = cut_utils.iterate_branches(args.infile, branches, selection.STEP_SIZE,
                                     entry_stop=args.max_events)
 for i, tree in enumerate(chunks):
-    tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # stored for muons only
+    tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # one entry per daughter
     tree, chunk_drop_report = cut_utils.drop_malformed(tree, tag_ref=MASS_BRANCH)
     steps, chunk_triggers = selection.cut_steps(tree, MASS_BRANCH, tos_lines,
                                                 mc_pids=args.mc_match,

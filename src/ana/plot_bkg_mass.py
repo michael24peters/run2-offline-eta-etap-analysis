@@ -99,7 +99,7 @@ def main():
                                         selection.branches(MASS_BRANCH, tos_lines, mc_match=True),
                                         selection.STEP_SIZE, entry_stop=args.max_events)
     for i, tree in enumerate(chunks):
-        tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # stored for muons only
+        tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # one entry per daughter
         tree, chunk_drop_report = cut_utils.drop_malformed(tree, tag_ref=MASS_BRANCH)
         drop_report = cut_utils.add_counts(drop_report, chunk_drop_report)
         steps, _ = selection.cut_steps(tree, MASS_BRANCH, tos_lines,

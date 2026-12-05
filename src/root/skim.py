@@ -24,9 +24,9 @@ picked its candidate with no MC match. MC-matched runs read the raw files (mag*/
 
 The branches written are WRITE_BRANCHES (both mass branches of driver_dalitz.MASS_SOURCES and
 their daughter four-momenta, prt_idx_mom, selection.MUON_CUT_BRANCHES, run_n, evt_n), every
-tag_*_tos* branch of the input and, in MC, selection.MC_BRANCHES. prt_tight_mu keeps one entry
-per muon daughter, as stored; the mc_* branches are kept whole. uproot adds a counter branch
-n<branch> per jagged branch.
+tag_*_tos* branch of the input and, in MC, selection.MC_BRANCHES. prt_tight_mu is written with one
+entry per daughter, -1 for non-muons (cut_utils.align_muons); the mc_* branches are kept whole.
+uproot adds a counter branch n<branch> per jagged branch.
 
 Usage:
     python src/root/skim.py 'ntuple/<lhcb|mc>/<channel>/<production>/mag*/*.root' \
@@ -57,7 +57,6 @@ from driver_dalitz import MASS_SOURCES
 
 MASS_BRANCH = 'tag_dtf_m'               # MASS_BRANCH of driver_mass_fit
 STEP_SIZE = '2 GB'                      # uproot.iterate chunk size
-MUON_ONLY_BRANCHES = ['prt_tight_mu']   # written branches stored one entry per muon
 
 # Written with every tag_*_tos* branch of the input; in order, without duplicates
 WRITE_BRANCHES = list(dict.fromkeys(
@@ -82,7 +81,7 @@ def candidate_mask(tree, tos_lines, window, seed):
     events = tree[tree.fields]   # a new array: the fields set below leave `tree` unchanged
     # Row of each event in `tree`; drop_malformed checks only tag_* and prt_* fields
     events['skim_index'] = np.arange(len(events))
-    events['prt_tight_mu'] = cut_utils.align_muons(events, 'prt_tight_mu')   # stored for muons only
+    events['prt_tight_mu'] = cut_utils.align_muons(events, 'prt_tight_mu')   # one entry per daughter
     events, drop_report = cut_utils.drop_malformed(events, tag_ref=MASS_BRANCH)
     steps, _ = selection.cut_steps(events, MASS_BRANCH, tos_lines)
 
@@ -99,18 +98,20 @@ def keep_candidates(tree, keep):
     """
     Every field of `tree` reduced to the candidates where `keep` and their daughters, in the events
     with at least one kept candidate. `tree` holds well-formed events (drop_malformed) with
-    prt_tight_mu as stored; `keep` is per candidate, shaped like MASS_BRANCH.
+    prt_tight_mu stored for every daughter or for muons only; `keep` is per candidate, shaped like
+    MASS_BRANCH.
 
         tag_*               the kept candidates; a branch empty in an event stays empty
-        prt_*               the daughters of the kept candidates; prt_idx_mom renumbered to them
-        MUON_ONLY_BRANCHES  the muon daughters of the kept candidates
+        prt_*               the daughters of the kept candidates; prt_idx_mom renumbered to them,
+                            prt_tight_mu one entry per daughter, -1 for non-muons
         any other field     whole (run_n, evt_n, mc_*)
 
     Returns {field: awkward array}.
     """
     daughter_keep = cut_utils.follow(tree, keep, 'prt_idx_mom')
-    muon_keep = daughter_keep[abs(tree['prt_pid']) == selection.MUON_PID]
 
+    tree = ak.with_field(tree, cut_utils.align_muons(tree, 'prt_tight_mu', fill_value=-1.0),
+                         'prt_tight_mu')
     # Index of each candidate among the kept ones of its event, e.g. [[F, T, T]] -> [[0, 0, 1]]
     n_candidates = ak.to_numpy(ak.num(keep))
     flat_keep = ak.to_numpy(ak.flatten(keep)).astype(np.int64)
@@ -123,8 +124,6 @@ def keep_candidates(tree, keep):
     for field in tree.fields:
         if field == 'prt_idx_mom':
             values = cut_utils.follow(tree, new_index, 'prt_idx_mom')[daughter_keep]
-        elif field in MUON_ONLY_BRANCHES:
-            values = tree[field][muon_keep]
         elif field.startswith('prt_'):
             values = tree[field][daughter_keep]
         elif field.startswith('tag_'):

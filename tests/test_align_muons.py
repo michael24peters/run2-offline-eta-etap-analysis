@@ -1,9 +1,10 @@
 """
 Unit tests for cut_utils.align_muons().
 
-The ntuple stores prt_mu, prt_loose_mu and prt_tight_mu for muon daughters only, one entry per muon
-in daughter order. In eta -> mu mu gamma that is 2 entries per 3-daughter candidate, so the branch
-does not line up with prt_pid by position; align_muons expands it to one entry per daughter.
+The ntuple can store prt_mu, prt_loose_mu and prt_tight_mu for muon daughters only, one entry per
+muon in daughter order. In eta -> mu mu gamma that is 2 entries per 3-daughter candidate, so the
+branch does not line up with prt_pid by position; align_muons expands it to one entry per daughter
+and returns a branch that already holds one entry per daughter unchanged.
 """
 
 import pytest
@@ -53,6 +54,15 @@ def test_result_is_shaped_like_prt_pid():
     aligned = cut_utils.align_muons(tree, 'prt_tight_mu')
     assert aligned.type.length == 3
     assert [len(event) for event in aligned.tolist()] == [3, 0, 2]
+
+
+# --- already one entry per daughter ------------------------------------------
+
+def test_branch_with_one_entry_per_daughter_is_unchanged():
+    tree = make_tree(prt_pid=[[-13, 13, 22], [], [22, 13, -13]],
+                     prt_tight_mu=[[1, 0, -1], [], [-1, 1, 1]])
+    assert cut_utils.align_muons(tree, 'prt_tight_mu').tolist() == [
+        [1.0, 0.0, -1.0], [], [-1.0, 1.0, 1.0]]
 
 
 # --- malformed events --------------------------------------------------------

@@ -109,7 +109,8 @@ def test_tag_branch_empty_in_an_event_stays_empty():
 
 def mumugamma_tree():
     """
-    Two eta -> mu+ mu- gamma events of 2 candidates each, prt_tight_mu stored one entry per muon:
+    Two eta -> mu+ mu- gamma events of 2 candidates each, prt_tight_mu stored one entry per muon
+    (mumugamma_tree_per_daughter: one entry per daughter):
     in event 0 a muon of candidate 0 is not tight, in event 1 candidate 1 is at 300 MeV and has a
     muon that is not tight.
     """
@@ -131,17 +132,30 @@ def mumugamma_tree():
     )
 
 
-def test_mumugamma_tight_mu_keeps_one_entry_per_kept_muon():
+def mumugamma_tree_per_daughter():
+    """mumugamma_tree with prt_tight_mu stored one entry per daughter, -1 for the photon."""
+    per_daughter = make_tree(prt_tight_mu=[[1, 0, -1, 1, 1, -1], [1, 1, -1, 0, 1, -1]])
+    return ak.with_field(mumugamma_tree(), per_daughter['prt_tight_mu'], 'prt_tight_mu')
+
+
+def test_mumugamma_tight_mu_written_one_entry_per_daughter():
     tree = mumugamma_tree()
     out = skim_tree(tree, ETA_WINDOW)
-    assert out['prt_tight_mu'].tolist() == [[1, 1], [1, 1]]
+    assert out['prt_tight_mu'].tolist() == [[1, 1, -1], [1, 1, -1]]
     assert out['prt_px'].tolist() == [[910, 911, 912], [920, 921, 922]]
     assert out['prt_idx_mom'].tolist() == [[0, 0, 0], [0, 0, 0]]
     assert tree['prt_tight_mu'].tolist() == [[1, 0, 1, 1], [1, 1, 0, 1]]   # left as stored
 
 
+def test_mumugamma_tight_mu_stored_per_daughter_gives_the_same_skim():
+    muon_only = skim_tree(mumugamma_tree(), ETA_WINDOW)
+    per_daughter = skim_tree(mumugamma_tree_per_daughter(), ETA_WINDOW)
+    assert {field: values.tolist() for field, values in per_daughter.items()} == {
+        field: values.tolist() for field, values in muon_only.items()}
+
+
 def test_skim_of_a_skim_keeps_everything():
-    for tree in [mumu_tree(), mumugamma_tree()]:
+    for tree in [mumu_tree(), mumugamma_tree(), mumugamma_tree_per_daughter()]:
         skimmed = ak.Array(skim_tree(tree, ETA_WINDOW))
         rows, keep, _, _ = skim.candidate_mask(skimmed, selection.TOS_LINES, ETA_WINDOW,
                                                selection.SEED)

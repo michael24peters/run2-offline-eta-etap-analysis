@@ -138,7 +138,7 @@ def select_candidates(infile, mc_match=False, max_events=None):
     chunks = cut_utils.iterate_branches(infile, branches, selection.STEP_SIZE,
                                         entry_stop=max_events)
     for i, tree in enumerate(chunks):
-        tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # stored for muons only
+        tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # one entry per daughter
         tree, chunk_drop_report = cut_utils.drop_malformed(tree, tag_ref=mass)
 
         # Every candidate must have exactly one daughter of each PID.

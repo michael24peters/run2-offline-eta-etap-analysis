@@ -202,7 +202,7 @@ def picked_masses(infile, mc_pids, tos_lines, muon_cuts, photon_cuts, points, pi
         infile, selection.branches(MASS_BRANCH, tos_lines, mc_match=bool(mc_pids)),
         selection.STEP_SIZE, entry_stop=max_events)
     for i, tree in enumerate(chunks):
-        tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # stored for muons only
+        tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # one entry per daughter
         tree, _ = cut_utils.drop_malformed(tree, tag_ref=MASS_BRANCH)
         steps, _ = selection.cut_steps(tree, MASS_BRANCH, tos_lines, mc_pids=mc_pids,
                                        muon_cuts=muon_cuts, photon_cuts=photon_cuts)

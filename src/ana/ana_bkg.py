@@ -353,7 +353,7 @@ def main():
         branches = BRANCHES + [b for b in selection.MUON_CUT_BRANCHES if b not in BRANCHES]
     tree = cut_utils.read_branches(args.infile, branches)
     if args.muon_cuts:
-        tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # stored for muons only
+        tree['prt_tight_mu'] = cut_utils.align_muons(tree, 'prt_tight_mu')   # one entry per daughter
     tree, drop_report = cut_utils.drop_malformed(tree, tag_ref='tag_pid')
     print(f"[INFO] events: read {drop_report['read']:,d}, kept {drop_report['kept']:,d} "
           f"(dropped {drop_report['read'] - drop_report['kept']:,d})", file=sys.stderr)
