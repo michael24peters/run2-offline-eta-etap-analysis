@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.join(_here, '..', 'root'))
 import bkg_utils
 import cut_utils
 from fid_reqs import fiducial_candidate_mask
+from selection import valid_ip_chi2_mask
 
 TAG_REF    = 'tag_m'
 MOTHER_PID = 221
@@ -76,10 +77,9 @@ args = parser.parse_args()
 
 trigger_branches = [branch(level, kind, i) for level, names in LINES.items()
                     for kind in ('tos', 'tis') for i in range(len(names))]
-mc_branches = (['prt_pid', 'prt_idx_gen', 'mc_pid', 'mc_idx_mom',
-                'mc_px', 'mc_py', 'mc_pz']
+mc_branches = (['prt_idx_gen', 'mc_pid', 'mc_idx_mom', 'mc_px', 'mc_py', 'mc_pz']
                if args.daughter_pids else [])
-branches = [TAG_REF, 'prt_idx_mom'] + mc_branches + trigger_branches
+branches = [TAG_REF, 'prt_idx_mom', 'prt_pid', 'prt_ip_chi2'] + mc_branches + trigger_branches
 
 print(f'[INFO] Reading from {args.input}.')
 tree, drop_report = cut_utils.drop_malformed(
@@ -92,7 +92,7 @@ if args.daughter_pids:
                                               target_ref=TAG_REF)
     fiducial = fiducial_candidate_mask(tree, MOTHER_PID, args.daughter_pids,
                                        target_ref=TAG_REF)
-    population = matched & fiducial
+    population = matched & fiducial & valid_ip_chi2_mask(tree, TAG_REF)
     population_label = f'MC-matched eta -> {args.daughter_pids}, gen decay fiducial'
     mc_match_report = {'mc_matched': int(ak.sum(matched)),
                        'mc_matched_not_fiducial': int(ak.sum(matched & ~fiducial))}
@@ -100,7 +100,7 @@ if args.daughter_pids:
           f"{mc_match_report['mc_matched_not_fiducial']} of them from decays outside "
           f"the fiducial region (not counted)")
 else:
-    population = ak.ones_like(tree[TAG_REF], dtype=bool)
+    population = valid_ip_chi2_mask(tree, TAG_REF)
     population_label = 'all candidates'
     mc_match_report = None
 population = ak.to_numpy(ak.flatten(population))

@@ -1,6 +1,6 @@
 """
-selection.parse_cut and selection.cut_mask, and selection.cut_steps and selection.daughter_masks on
-a toy eta -> mu+ mu- (gamma) tree.
+selection.parse_cut and selection.cut_mask, and selection.cut_steps, selection.daughter_masks and
+selection.valid_ip_chi2_mask on a toy eta -> mu+ mu- (gamma) tree.
 
   event 0: candidate 0 passes everything; candidate 1 is not L0 TOS but is HLT1 and HLT2 TOS
   event 1: candidate 0 has a muon with ProbNNmu 0.5; candidate 1 has a photon daughter that fails
@@ -58,6 +58,16 @@ def test_muon_with_no_pv_fails_the_ip_chi2_cut():
     tree['prt_ip_chi2'] = ak.Array([[1.0, -1.0, 1.0, 1.0], [1.0] * 4 + [-1.0]])
     masks = selection.daughter_masks(tree, ['0 <= ip_chi2 < 6'], selection.MUON_PID)
     assert ak.to_list(masks['0 <= ip_chi2 < 6']) == [[True, False, True, True], [True] * 5]
+
+
+def test_cut_steps_drop_candidates_with_a_muon_of_negative_ip_chi2():
+    tree = toy_tree()
+    # Event 0, candidate 0: a muon with no PV; event 1, candidate 1: the photon only
+    tree['prt_ip_chi2'] = ak.Array([[1.0, -1.0, 1.0, 1.0], [1.0] * 4 + [-1.0]])
+    assert ak.to_list(selection.valid_ip_chi2_mask(tree, 'tag_dtf_m')) == [[False, True],
+                                                                           [True, True]]
+    steps, _ = selection.cut_steps(tree, 'tag_dtf_m', selection.TOS_LINES)
+    assert ak.to_list(steps[0][1]) == [[False, True], [True, True]]
 
 
 def test_photon_cuts_apply_to_photons_only():

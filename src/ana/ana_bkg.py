@@ -27,7 +27,8 @@ import bkg_utils
 import cut_utils
 import selection
 
-BRANCHES = ['tag_pid', 'prt_pid', 'prt_idx_gen', 'prt_idx_mom', 'mc_pid', 'mc_idx_mom']
+BRANCHES = ['tag_pid', 'prt_pid', 'prt_idx_gen', 'prt_idx_mom', 'prt_ip_chi2', 'mc_pid',
+            'mc_idx_mom']
 
 
 def parse_args():
@@ -102,6 +103,7 @@ def build_masks(tree, args):
     for daughter_ok in selection.daughter_masks(tree, args.muon_cuts, selection.MUON_PID).values():
         muon_ok = muon_ok & daughter_ok
     eligible = ((tree['tag_pid'] == args.mother_pid)
+               & selection.valid_ip_chi2_mask(tree, 'tag_pid')
                & cut_utils.reduce(tree, muon_ok, 'prt_idx_mom', how='all',
                                   target_ref='tag_pid'))
     eligible_dtr = cut_utils.follow(tree, eligible, 'prt_idx_mom')

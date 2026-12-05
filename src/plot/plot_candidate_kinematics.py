@@ -48,6 +48,7 @@ def select(tree, tos_lines, window, seed):
     """Per-candidate mask: one candidate per event, picked at random among those TOS on
     `tos_lines`, kept if its MASS_BRANCH is in `window`."""
     tos, _ = cut_utils.tos_mask(tree, tos_lines, tag_ref=MASS_BRANCH)
+    tos = tos & selection.valid_ip_chi2_mask(tree, MASS_BRANCH)
     picked = cut_utils.random_candidate_mask(tos, seed)
     mass = tree[MASS_BRANCH]
     return picked & (mass >= window[0]) & (mass <= window[1])
@@ -100,7 +101,8 @@ def main():
 
     tos_branches = {line for _, tos_lines, _ in SELECTIONS
                     for lines in tos_lines.values() for line in lines}
-    branches = [MASS_BRANCH, 'prt_idx_mom', 'tag_px', 'tag_py', 'tag_pz'] + sorted(tos_branches)
+    branches = ([MASS_BRANCH, 'prt_idx_mom', 'prt_pid', 'prt_ip_chi2', 'tag_px', 'tag_py',
+                 'tag_pz'] + sorted(tos_branches))
 
     pts = {label: [] for label, _, _ in SELECTIONS}
     etas = {label: [] for label, _, _ in SELECTIONS}

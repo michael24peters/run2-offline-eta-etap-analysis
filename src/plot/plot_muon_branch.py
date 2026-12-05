@@ -61,8 +61,11 @@ def read_values(path, branch, how, mc_match=None):
     The values (per muon, per candidate) of muon_values for the candidates of `path` (the
     MC-matched ones with `mc_match`), read in chunks, as float32 numpy arrays.
     """
-    branches = ([MASS_BRANCH, 'prt_idx_mom', 'prt_pid', branch]
-                + (selection.MC_BRANCHES if mc_match else []))
+    branches = [MASS_BRANCH, 'prt_idx_mom', 'prt_pid', 'prt_ip_chi2']
+    if branch not in branches:
+        branches.append(branch)
+    if mc_match:
+        branches += selection.MC_BRANCHES
     per_muon, per_candidate = [], []
     for tree in cut_utils.iterate_branches(path, branches, selection.STEP_SIZE):
         tree, _ = cut_utils.drop_malformed(tree, tag_ref=MASS_BRANCH)
@@ -71,6 +74,7 @@ def read_values(path, branch, how, mc_match=None):
                                                    target_ref=MASS_BRANCH)
         else:
             keep = ak.ones_like(tree[MASS_BRANCH], dtype=bool)
+        keep = keep & selection.valid_ip_chi2_mask(tree, MASS_BRANCH)
         muon_chunk, candidate_chunk = muon_values(tree, keep, branch, how)
         per_muon.append(muon_chunk.astype(np.float32))
         per_candidate.append(candidate_chunk.astype(np.float32))

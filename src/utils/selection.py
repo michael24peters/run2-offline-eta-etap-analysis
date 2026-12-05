@@ -12,6 +12,7 @@ PHOTON_CUTS to every photon daughter.
     cut_mask(values, cut)            mask of the values passing a cut
     quantity(tree, name)             daughter-level values of a cut quantity
     daughter_masks(tree, cuts, pid)  daughter-level mask of each cut
+    valid_ip_chi2_mask(tree, ref)    candidates whose every muon has ip_chi2 >= 0
     cut_steps(...)                   MC match, TOS per level, then each muon and photon cut, one
                                      mask per step
 """
@@ -136,6 +137,15 @@ def daughter_masks(tree, cuts, pid):
     return masks
 
 
+def valid_ip_chi2_mask(tree, mass_branch):
+    """
+    Per-candidate mask: every muon daughter has ip_chi2 >= 0 (prt_ip_chi2 is -1 where the ntuple
+    stores no PV). Every candidate selection starts from it.
+    """
+    muon_ok = (tree['prt_ip_chi2'] >= 0) | (abs(tree['prt_pid']) != MUON_PID)
+    return cut_utils.reduce(tree, muon_ok, 'prt_idx_mom', how='all', target_ref=mass_branch)
+
+
 def cut_steps(tree, mass_branch, tos_lines, mc_pids=None, muon_cuts=MUON_CUTS,
               photon_cuts=PHOTON_CUTS):
     """
@@ -157,7 +167,7 @@ def cut_steps(tree, mass_branch, tos_lines, mc_pids=None, muon_cuts=MUON_CUTS,
         triggers : {level: {line: candidates TOS on that line}}, among the MC-matched
                    candidates (all candidates without an MC match)
     """
-    keep = ak.ones_like(tree[mass_branch], dtype=bool)
+    keep = valid_ip_chi2_mask(tree, mass_branch)
     steps = [('all candidates', keep)]
 
     # MC match first: every daughter matches eta -> mc_pids
