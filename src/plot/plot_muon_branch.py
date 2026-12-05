@@ -1,8 +1,8 @@
 """
 plot_muon_branch.py
 
-A muon-daughter branch with no cut: data (every candidate) and MC-matched signal MC, each
-normalised to unit area, with a cut value marked.
+A muon-daughter branch with no cut: data (every candidate) and MC-matched signal MC, each bin the
+fraction of its entries, with a cut value marked.
 
     <branch>.png          one entry per muon daughter
     <branch>_<how>.png    per candidate, the min or max of its muons' values: the min for a
@@ -82,17 +82,19 @@ def read_values(path, branch, how, mc_match=None):
 
 
 def plot(data, mc, edges, cut, xlabel, entries, sample, path):
-    """`data` and `mc` normalised over `edges`, `cut` marked, the text `sample` in the upper
+    """`data` and `mc` histogrammed over `edges`, `cut` marked, the text `sample` in the upper
     left, the y axis the fraction of `entries` ('muons' or 'candidates') per bin; `path` and
     `path` with _log."""
     for logy, suffix in ((False, ''), (True, '_log')):
         fig, ax = plt.subplots()
-        data_density, _, _ = ax.hist(data, bins=edges, density=True, histtype='step',
-                                     linewidth=1.5, color=plot_style.COLORS['data'],
-                                     label=f'data ({len(data)})')
-        mc_density, _, _ = ax.hist(mc, bins=edges, density=True, histtype='step', linewidth=1.5,
-                                   color=plot_style.COLORS['fit'],
-                                   label=f'MC-matched MC ({len(mc)})')
+        data_fraction, _, _ = ax.hist(data, bins=edges, weights=np.full(len(data), 1 / len(data)),
+                                      histtype='step', linewidth=1.5,
+                                      color=plot_style.COLORS['data'],
+                                      label=f'data ({len(data)})')
+        mc_fraction, _, _ = ax.hist(mc, bins=edges, weights=np.full(len(mc), 1 / len(mc)),
+                                    histtype='step', linewidth=1.5,
+                                    color=plot_style.COLORS['fit'],
+                                    label=f'MC-matched MC ({len(mc)})')
         if cut is not None:
             ax.axvline(cut, color=plot_style.COLORS['reference'], linestyle='--')
         ax.set_xlabel(xlabel)
@@ -101,7 +103,7 @@ def plot(data, mc, edges, cut, xlabel, entries, sample, path):
         legend = ax.legend(loc='upper right', frameon=True, fancybox=False, edgecolor='none',
                            framealpha=1)
         sample_box = plot_style.add_stats_box(ax, '', sample=sample)
-        top = max(data_density.max(), mc_density.max())
+        top = max(data_fraction.max(), mc_fraction.max())
         if logy:
             ax.set_yscale('log')
             plot_style.reserve_top_margin(ax, top, [sample_box, legend], ymin=ax.get_ylim()[0],
