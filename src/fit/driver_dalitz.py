@@ -99,10 +99,12 @@ MEAN_INIT, SIGMA_INIT = kinematics.M_ETA, 10.0  # global-fit seeds [MeV]
 
 M12_RANGE = (0.0, 0.21)   # m^2(gamma mu+) range of the grid [GeV^2]
 M23_RANGE = (0.0, 0.31)   # m^2(mu+ mu-) range of the grid [GeV^2]
-N_PER_AXIS = 14           # bins per axis
+N_PER_AXIS = 40           # bins per axis
 
 MIN_CANDIDATES = 10         # bins with this many candidates or fewer in the window are not fit
-SIGNAL_PRIOR_FACTOR = 5.0   # per-bin mean/sigma prior: global-fit stdevs times this
+MEAN_PRIOR_FACTOR = 5.0     # per-bin first-fit mean prior: global-fit stdev times this
+SIGMA_PRIOR_FACTOR = 5.0    # per-bin first-fit sigma prior: global-fit stdev times this
+REFIT_PRIOR_FACTORS = (200.0, 200.0)  # per-bin refit mean, sigma prior: global-fit stdevs times these
 TAIL_PRIOR_FACTOR = 5.0     # global-fit tail prior: MC tail-fit stdevs times this
 
 # --factor -> (signal factor, background factor)
@@ -284,7 +286,9 @@ def main():
                                     xmin=XMIN, xmax=XMAX, nbins=MASS_NBINS,
                                     mean_init=MEAN_INIT, sigma_init=SIGMA_INIT,
                                     tail_prior=tail_prior,
-                                    signal_prior_factor=SIGNAL_PRIOR_FACTOR,
+                                    mean_prior_factor=MEAN_PRIOR_FACTOR,
+                                    sigma_prior_factor=SIGMA_PRIOR_FACTOR,
+                                    refit_prior_factors=REFIT_PRIOR_FACTORS,
                                     min_candidates=MIN_CANDIDATES,
                                     signal_factor=signal_factor, bkg_factor=bkg_factor,
                                     signal_only=args.mc_match,

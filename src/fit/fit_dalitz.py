@@ -6,6 +6,8 @@ masses) arrays and fits them.
 
     global fit_dcb of every candidate in the mass window
       -> one fit per Dalitz bin, seeded and constrained by the global fit
+      -> optionally, one refit per Dalitz bin, seeded by the bin's first fit and constrained by
+         the global fit
       -> result dict
 
 In each Dalitz bin (one m12 x m23 box) the gamma mu+ mu- mass M is fit with
@@ -20,14 +22,22 @@ f(M)"). signal_factor / bkg_factor are functions f(M, m12_range, m23_range), e.g
 kinematics.phase_space_factor or kinematics.dalitz_factor; None (the default) fits the plain shapes.
 
 Per-bin fit:
-    mean, sigma   float, with a NormalConstraint from the global fit's
-                  covariance, stdevs times signal_prior_factor
+    mean, sigma   float from the global fit's values, with a NormalConstraint
+                  from the global fit's covariance, the mean stdev times
+                  mean_prior_factor and the sigma stdev times
+                  sigma_prior_factor; both factors None: no constraint
     DCB tails     fixed at the global fit's values
     n_sig, n_bkg  float, from half the bin's candidates each
     c0, c1        float; from the global fit's values without bkg_factor,
                   from fit_utils.BKG_INIT (flat) with it
     With signal_factor 0 over the whole window (no signal shape), n_sig is
     fixed to 0 and mean, sigma to the global fit's values.
+
+Per-bin refit (refit_prior_factors given): every parameter starts at the
+bin's first-fit value, valid or not; mean, sigma carry a NormalConstraint
+centred on the global fit's values, from its covariance with the mean stdev
+times the first refit factor and the sigma stdev times the second. The refit
+is the bin's result.
 
 signal_only=True (MC-matched signal MC) fixes n_bkg to 0 and c0, c1 to fit_utils.BKG_INIT in the
 global fit and in every bin.
@@ -63,16 +73,17 @@ def bin_factor_grid(factor, m12_range, m23_range, xmin, xmax):
 
 
 def fit_bin(counts, mass_edges, xmin, xmax, seed, prior_cov, bkg_seed,
-            signal_factor_grid=None, bkg_factor_grid=None, signal_only=False):
+            signal_factor_grid=None, bkg_factor_grid=None, signal_only=False, start=None):
     """One Dalitz bin's mass fit.
 
     counts             (nbins,) candidates of the bin in each mass bin
     mass_edges         (nbins + 1,) mass-bin edges [MeV] spanning [xmin, xmax]
     seed               {name: value} of fit_utils.DCB_PARAMS from the global fit
-    prior_cov          (2, 2) covariance of the mean/sigma NormalConstraint
+    prior_cov          (2, 2) covariance of the mean/sigma NormalConstraint, or None for none
     bkg_seed           {c0, c1} start values without bkg_factor_grid
     signal_factor_grid, bkg_factor_grid : (masses, factor) or None
     signal_only        n_bkg fixed to 0, c0 and c1 to fit_utils.BKG_INIT
+    start              {name: value} start values replacing the defaults, or None
 
     Returns (fit, no_signal): the Minuit object, and whether n_sig was fixed to 0 (signal factor 0
     over the whole window).
@@ -80,11 +91,13 @@ def fit_bin(counts, mass_edges, xmin, xmax, seed, prior_cov, bkg_seed,
     n_cand = counts.sum()
     no_signal = signal_factor_grid is not None and not np.any(signal_factor_grid[1] > 0)
 
-    # Extended binned likelihood of signal + background, plus the mean/sigma prior
-    cost = (fit_utils.make_dcb_cost(counts, mass_edges, xmin, xmax,
-                                    signal_factor_grid=signal_factor_grid,
-                                    bkg_factor_grid=bkg_factor_grid)
-            + NormalConstraint(PRIOR_PARAMS, (seed['mean'], seed['sigma']), error=prior_cov))
+    # Extended binned likelihood of signal + background, plus the mean/sigma prior if given
+    cost = fit_utils.make_dcb_cost(counts, mass_edges, xmin, xmax,
+                                   signal_factor_grid=signal_factor_grid,
+                                   bkg_factor_grid=bkg_factor_grid)
+    if prior_cov is not None:
+        cost = cost + NormalConstraint(PRIOR_PARAMS, (seed['mean'], seed['sigma']),
+                                       error=prior_cov)
 
     # Global init shape; half signal and half background default; Chebyshev from bkg_seed, or flat
     # when its variable spans the bin's reachable masses
@@ -95,6 +108,8 @@ def fit_bin(counts, mass_edges, xmin, xmax, seed, prior_cov, bkg_seed,
     # Signal only: every candidate is signal
     if signal_only:
         init.update(n_sig=n_cand, n_bkg=0.0, **fit_utils.BKG_INIT)
+    if start is not None:
+        init.update(start)
     # Tails at the global fit's values; with no signal, its yield and shape too
     fixed = list(TAIL_PARAMS)
     if no_signal:
@@ -134,8 +149,8 @@ def bkg_goes_negative(fit, xmin, xmax, bkg_factor_grid=None):
 def fit_dalitz(m12s, m23s, masses, m12_edges, m23_edges,
                xmin=500.0, xmax=600.0, nbins=100,
                mean_init=kinematics.M_ETA, sigma_init=10.0,
-               tail_prior=None, signal_prior_factor=5.0, min_candidates=10,
-               signal_factor=None, bkg_factor=None, signal_only=False, limits=None):
+               tail_prior=None, mean_prior_factor=5.0, sigma_prior_factor=5.0,
+               refit_prior_factors=None, min_candidates=10, signal_factor=None, bkg_factor=None, signal_only=False, limits=None):
     """
     Global DCB + Chebyshev fit of every candidate, then one fit per Dalitz bin.
 
@@ -147,8 +162,13 @@ def fit_dalitz(m12s, m23s, masses, m12_edges, m23_edges,
     xmin, xmax, nbins : mass window [MeV] and number of mass bins
     mean_init, sigma_init : global-fit start values [MeV]
     tail_prior : (values, cov) of the global fit's TAIL_PARAMS prior, or None; see fit_dcb()
-    signal_prior_factor : the per-bin mean/sigma prior is the global fit's covariance with stdevs
-             times this
+    mean_prior_factor, sigma_prior_factor : the per-bin mean/sigma prior is the global fit's
+             covariance with the mean stdev times mean_prior_factor and the sigma stdev times
+             sigma_prior_factor (correlation unchanged); both None: no prior, mean and sigma
+             start at the global fit's values and float freely
+    refit_prior_factors : (mean factor, sigma factor) of a refit of every bin, started from all of
+             the bin's first-fit values and constrained by the global fit's mean/sigma covariance
+             with the stdevs times these factors; None: no refit
     min_candidates : bins with this many candidates in the window or fewer are not fit
     signal_factor, bkg_factor : f(M, m12_range, m23_range) multiplying the signal / background shape
              in each bin, or None
@@ -175,7 +195,16 @@ def fit_dalitz(m12s, m23s, masses, m12_edges, m23_edges,
     global_params = result['fit']['parameters']
     seed = {name: global_params[name]['value'] for name in fit_utils.DCB_PARAMS}
     bkg_seed = {name: global_params[name]['value'] for name in fit_utils.BKG_PARAMS}
-    _, prior_cov = fit_utils.build_prior(global_fit, PRIOR_PARAMS, factor=signal_prior_factor)
+    prior_cov = None
+    if mean_prior_factor is not None or sigma_prior_factor is not None:
+        _, global_cov = fit_utils.build_prior(global_fit, PRIOR_PARAMS)
+        prior_factors = np.array([mean_prior_factor, sigma_prior_factor])   # in PRIOR_PARAMS order
+        prior_cov = np.outer(prior_factors, prior_factors) * global_cov
+    refit_cov = None
+    if refit_prior_factors is not None:
+        _, global_cov = fit_utils.build_prior(global_fit, PRIOR_PARAMS)
+        refit_factors = np.array(refit_prior_factors)   # in PRIOR_PARAMS order
+        refit_cov = np.outer(refit_factors, refit_factors) * global_cov
 
     bins = []
     for i in range(len(m12_edges) - 1):
@@ -211,6 +240,12 @@ def fit_dalitz(m12s, m23s, masses, m12_edges, m23_edges,
 
             fit, no_signal = fit_bin(counts, mass_edges, xmin, xmax, seed, prior_cov, bkg_seed,
                                      signal_factor_grid, bkg_factor_grid, signal_only)
+            # Refit from all the first fit's values, under the global fit's widened mean/sigma prior
+            if refit_prior_factors is not None:
+                start = {name: float(fit.values[name]) for name in fit.parameters}
+                fit, no_signal = fit_bin(counts, mass_edges, xmin, xmax, seed, refit_cov,
+                                         bkg_seed, signal_factor_grid, bkg_factor_grid,
+                                         signal_only, start=start)
             entry.update({'fitted': True, 'valid': bool(fit.valid), 'n_sig_fixed_zero': no_signal})
             if not fit.valid:
                 continue
@@ -261,7 +296,10 @@ def fit_dalitz(m12s, m23s, masses, m12_edges, m23_edges,
         'm12_edges': [float(edge) for edge in m12_edges],
         'm23_edges': [float(edge) for edge in m23_edges],
         'min_candidates': min_candidates,
-        'prior': {'params': list(PRIOR_PARAMS), 'factor': signal_prior_factor},
+        'prior': {'params': list(PRIOR_PARAMS),
+                  'factors': [mean_prior_factor, sigma_prior_factor],
+                  'refit_factors': (None if refit_prior_factors is None
+                                    else list(refit_prior_factors))},
         'outcome': {'skipped': len(bins) - len(fitted), 'invalid': len(fitted) - len(valid),
                     'valid': len(valid)},
         'yield_closure': {

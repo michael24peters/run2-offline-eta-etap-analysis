@@ -144,6 +144,8 @@ The limits are an identity on the four-vectors, so the fitted mass must come fro
 
 Per bin, the Chebyshev's [-1, 1] variable spans the bin's reachable mass range (where f > 0), not [xmin, xmax], so per-bin c0/c1 are not comparable to the global fit's. The plain Chebyshev can still go negative inside the reachable region; the fit floors it at `fit_utils.BKG_FLOOR`, and `bkg_goes_negative` flags any bin where that happened.
 
+Each bin is fit twice. In the first fit, mean and sigma start at the global fit's values under a `NormalConstraint` prior: the global fit's mean/sigma covariance, with the mean stdev times `MEAN_PRIOR_FACTOR` (x5) and the sigma stdev times `SIGMA_PRIOR_FACTOR` (x5) of `driver_dalitz.py` (`fit_dalitz(mean_prior_factor=, sigma_prior_factor=)`). The refit starts every parameter at the first fit's value, valid or not, with mean and sigma under a prior centred on the global fit's values: its mean/sigma covariance with the stdevs times `REFIT_PRIOR_FACTORS` (x200, x200; `fit_dalitz(refit_prior_factors=)`). The refit is the bin's result.
+
 The global fit carries a widened tail prior (`--tail-prior`). The prior is the `fit` block of any results JSON: the data DCB fit of `driver_mass_fit.py` (`results_dcb.json`), or the global fit of a `driver_dalitz.py --mc-match` run (`dalitz_fit_<factor>.json`). `--n-max` caps n_L and n_R of the global fit.
 
 Known limitation: f assumes background is uniform across the bin, which does not hold near the low-m12 boundary (the i = 1 column).
@@ -157,7 +159,7 @@ python src/fit/driver_dalitz.py 'ntuple/lhcb/eta2mumugamma/20261109/mag*/*.root'
 python src/plot/plot_dalitz_bins.py OUT/dalitz_fit_<factor>.json   # re-plot only
 ```
 
-`driver_dalitz.py` reads ROOT -> MC match (`--mc-match`) -> TOS (L0, HLT1 and HLT2) -> muon cuts -> random candidate -> m12, m23 and the `MASS_BRANCH` mass of every event, then fits them in 450-650 MeV (200 bins), the window of the eta2mumugamma mass fit, on the 14 x 14 grid (`fit_dalitz.fit_dalitz`). It writes into `--outdir`:
+`driver_dalitz.py` reads ROOT -> MC match (`--mc-match`) -> TOS (L0, HLT1 and HLT2) -> muon cuts -> random candidate -> m12, m23 and the `MASS_BRANCH` mass of every event, then fits them in 450-650 MeV (200 bins), the window of the eta2mumugamma mass fit, on the 40 x 40 grid (`fit_dalitz.fit_dalitz`). It writes into `--outdir`:
 
 - `selection.json`: the selection settings, the events dropped as malformed, the candidates TOS on each trigger line, and the cutflow
 - `dalitz_raw.png`, `dalitz_raw_zoom.png`: raw Dalitz histograms
