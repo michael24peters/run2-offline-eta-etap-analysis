@@ -11,6 +11,8 @@ defaults):
                               in the window after every earlier cut, and after this cut too.
                               Figure 02 is the window vs the window and the first cut, and so on.
     mass_log_<NN>_<cut>.png   the same with a log y axis, 01 included.
+    cuts.json                 the muon and photon cuts applied: {"muon_cuts": [...],
+                              "photon_cuts": [...]}
 
 The cuts are cumulative, in the order of driver_mass_fit.py: [MC match], TOS per trigger level,
 each muon cut, each photon cut, then the random candidate, picked among the candidates that pass
@@ -34,6 +36,7 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -204,6 +207,10 @@ def main():
                   (histograms[i - 1], totals[i - 1]), (histograms[i], totals[i]),
                   (window if i == 1 else 'previous cuts', f'+ {labels[i]}'), sample, xlabel,
                   pdg_mass)
+
+    # --- The muon and photon cuts of these figures ---
+    with open(os.path.join(args.outdir, 'cuts.json'), 'w') as f:
+        json.dump({'muon_cuts': muon_cuts, 'photon_cuts': photon_cuts}, f, indent=1)
 
 
 if __name__ == '__main__':
