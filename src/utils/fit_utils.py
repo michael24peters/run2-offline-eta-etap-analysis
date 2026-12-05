@@ -2,8 +2,8 @@
 fit_utils.py
 
 On flat numpy arrays: PDFs and CDFs (Gaussian, DCB, Chebyshev background, and their
-f(M)-weighted forms), iminuit cost functions, the fit runner (run_fit), fit results with chi2
-and pulls, and NormalConstraint priors from earlier fits.
+f(M)-weighted forms), the DCB + Gaussian CDF, iminuit cost functions, the fit runner (run_fit),
+fit results with chi2 and pulls, and NormalConstraint priors from earlier fits.
 """
 
 import math
@@ -167,6 +167,26 @@ def dcb_cdf(x, xmin, xmax, mean, sigma, alphaL, nL, alphaR, nR):
     masses, shape = _dcb_grid(xmin, xmax, mean, sigma, alphaL, nL, alphaR, nR)
     # Integrate cumulatively, normalize to [0, 1], interpolate to x
     return _grid_cdf(x, masses, shape)
+
+
+# --- DCB + Gaussian ---
+#
+# A DCB and a Gaussian with one mean, the Gaussian's width a multiple of the DCB's:
+#
+#   signal(x) = (1 − f_G) · DCB(x; μ, σ, α_L, n_L, α_R, n_R) + f_G · Gauss(x; μ, r·σ)
+#
+# each part normalized over [xmin, xmax]. r (sigma_ratio) is the width ratio σ_G / σ and f_G
+# (frac_gauss) the Gaussian's share of the signal.
+
+# DCB + Gaussian shape parameters, in the order dcb_gauss_cdf takes them
+DCB_GAUSS_PARAMS = DCB_PARAMS + ('sigma_ratio', 'frac_gauss')
+
+
+def dcb_gauss_cdf(x, xmin, xmax, mean, sigma, alphaL, nL, alphaR, nR, sigma_ratio, frac_gauss):
+    """DCB + Gaussian CDF over [xmin, xmax]: (1 - frac_gauss) * dcb_cdf + frac_gauss * gauss_cdf,
+    the Gaussian with the DCB's mean and width sigma_ratio * sigma."""
+    return ((1.0 - frac_gauss) * dcb_cdf(x, xmin, xmax, mean, sigma, alphaL, nL, alphaR, nR)
+            + frac_gauss * gauss_cdf(x, xmin, xmax, mean, sigma_ratio * sigma))
 
 
 # --- Weighting by a Dalitz-bin factor f(M) ---
@@ -389,6 +409,16 @@ def make_dcb_cost(counts, bin_edges, xmin, xmax, signal_factor_grid=None,
     scaled_cdf, param_names = _make_scaled_cdf(DCB_PARAMS, signal_cdf,
                                                bkg_cdf, xmin, xmax)
     # Extended binned Poisson likelihood of counts in bin_edges
+    return ExtendedBinnedNLL(counts, bin_edges, scaled_cdf, name=param_names)
+
+
+def make_dcb_gauss_cost(counts, bin_edges, xmin, xmax):
+    """ExtendedBinnedNLL cost for DCB + Gaussian signal (dcb_gauss_cdf) + Chebyshev background.
+    Free parameters: mean, sigma, alphaL, nL, alphaR, nR, sigma_ratio, frac_gauss, n_sig, n_bkg,
+    c0, c1.
+    """
+    scaled_cdf, param_names = _make_scaled_cdf(DCB_GAUSS_PARAMS, dcb_gauss_cdf,
+                                               cheb_cdf, xmin, xmax)
     return ExtendedBinnedNLL(counts, bin_edges, scaled_cdf, name=param_names)
 
 

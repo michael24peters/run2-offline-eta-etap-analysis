@@ -1,11 +1,12 @@
 """
 driver_mass_fit.py
 
-Gaussian and DCB + Chebyshev mass fits of one input (a ROOT file or a quoted glob of them):
+Gaussian, DCB, or DCB + Gaussian signal + Chebyshev mass fits of one input (a ROOT file or a
+quoted glob of them):
 
-    read ROOT → [MC match] → select → random candidate → [fit_gauss] → [fit_dcb]
+    read ROOT → [MC match] → select → random candidate → [fit_gauss] → [fit_dcb | fit_dcb_gauss]
               → selection.json, [results_gauss.json, gauss_mass_fit.png],
-                [results_dcb.json, dcb_mass_fit.png]
+                [results_<sig-fit>.json, <sig-fit>_mass_fit.png]
 
 Which fits run, and where their start values and priors come from:
 
@@ -16,10 +17,12 @@ Which fits run, and where their start values and priors come from:
     --sigma-prior JSON      DCB + Chebyshev only (data): sigma, and with --tail-prior JSON the
       [--tail-prior JSON]   tails, start at the values of an --mc-match results_dcb.json and are
                             held near them
-    --gauss-only            the Gaussian of the first two rows only
 
-fit_gauss is one MIGRAD stage. fit_dcb is two: tails fixed at their start values, then every
-parameter not fixed floats. A prior is a term of the cost in both stages.
+--sig-fit picks the signal shape of the fits: `gauss`, `dcb` (default), or `dcb_gauss`
+(DCB + Gaussian).
+
+fit_gauss is one MIGRAD stage. fit_dcb and fit_dcb_gauss are two: tails fixed at their start
+values, then every parameter not fixed floats.
 
 The input is read in chunks of selection.STEP_SIZE (cut_utils.iterate_branches) and selected with
 selection.cut_steps; one candidate per event is picked at random among those that pass
@@ -40,7 +43,7 @@ with each cut a string such as 'pnn_mu > 0.95' or '2 < eta < 4.5'.
 
 --sigma-prior RESULTS_JSON starts the DCB sigma at the MC value and holds it under
 NormalConstraint(sigma, MC value, MC variance * SIGMA_PRIOR_FACTOR**2), from the 'fit' block of an
---mc-match results_dcb.json. No Gaussian is fit.
+--mc-match results_dcb.json (results_dcb_gauss.json with --sig-fit dcb_gauss).
 
 --tail-prior RESULTS_JSON floats the DCB tails under NormalConstraint(TAIL_PARAMS, MC values, MC
 covariance * TAIL_PRIOR_FACTOR**2), starting from the MC values, in data or in a --mc-match fit
@@ -52,7 +55,7 @@ hard limit on n_L, n_R unless --n-max is given.
 Usage:
     python src/fit/driver_mass_fit.py INFILE --outdir OUTDIR
         [--mc-match PID [PID ...] | --sigma-prior RESULTS_JSON] [--tail-prior RESULTS_JSON]
-        [--tail-prior-factor F] [--sigma-prior-factor F] [--gauss-only]
+        [--tail-prior-factor F] [--sigma-prior-factor F] [--sig-fit gauss|dcb|dcb_gauss]
         [--max-events N] [--muon-cuts CUT [CUT ...]] [--photon-cuts CUT [CUT ...]]
         [--xmin 500] [--xmax 600] [--nbins 100] [--mean-init 548] [--sigma-init 5]
         [--alphaL-init 1.5] [--nL-init 2] [--alphaR-init 1.5] [--nR-init 2] [--n-max N]
@@ -74,6 +77,7 @@ import fit_utils
 import kinematics
 import selection
 from fit_dcb import TAIL_PARAMS, fit_dcb
+from fit_dcb_gauss import fit_dcb_gauss
 from fit_gauss import fit_gauss
 from plot_mass_fit import dcb_text, gauss_text, plot_fit
 
@@ -87,7 +91,7 @@ TAIL_PRIOR_FACTOR_4MU = 2.0    # eta -> 4mu, in place of TAIL_PRIOR_FACTOR
 SIGMA_PRIOR_FACTOR_4MU = 2.0   # eta -> 4mu, in place of SIGMA_PRIOR_FACTOR
 
 parser = argparse.ArgumentParser(
-    description='Gaussian and DCB + Chebyshev mass fits',
+    description='Gaussian, DCB, or DCB + Gaussian signal + Chebyshev mass fits',
     formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
 parser.add_argument('infile', help='Input ROOT file, or a quoted glob of them')
 parser.add_argument('--outdir', required=True,
@@ -106,8 +110,8 @@ parser.add_argument('--tail-prior', default=None,
 parser.add_argument('--sigma-prior', default=None,
                     help='results_dcb.json of a --mc-match fit whose sigma is the start value and '
                          'prior of the DCB sigma; no Gaussian is fit')
-parser.add_argument('--gauss-only', action='store_true',
-                    help='Fit the Gaussian only, no DCB')
+parser.add_argument('--sig-fit', choices=('gauss', 'dcb', 'dcb_gauss'), default='dcb',
+                    help='Signal shape: the Gaussian only, the DCB (default), or DCB + Gaussian')
 parser.add_argument('--muon-cuts', nargs='+', default=None, metavar='CUT',
                     help="Muon cuts in place of the channel's (selection.MUON_CUTS or "
                          "MUON_CUTS_4MU), e.g. 'pnn_mu > 0.95' '2 < eta < 4.5'")
@@ -130,8 +134,8 @@ parser.add_argument('--n-max', type=float, default=None,
 args = parser.parse_args()
 if args.mc_match and args.sigma_prior:
     parser.error('--mc-match and --sigma-prior are exclusive')
-if args.gauss_only and (args.sigma_prior or args.tail_prior):
-    parser.error('--gauss-only takes no prior: the Gaussian fit has none')
+if args.sig_fit == 'gauss' and (args.sigma_prior or args.tail_prior):
+    parser.error('--sig-fit gauss takes no prior: the Gaussian fit has none')
 os.makedirs(args.outdir, exist_ok=True)
 is_4mu = 'eta2mumumumu' in args.infile.split('/')
 tos_lines = selection.TOS_LINES_4MU if is_4mu else selection.TOS_LINES
@@ -254,8 +258,9 @@ if args.tail_prior:
                       f"±{mc_fit['parameters'][name]['error']:.4f}" for name in TAIL_PARAMS),
           file=sys.stderr)
 
-if not args.gauss_only:
-    dcb_result, m_dcb = fit_dcb(
+if args.sig_fit != 'gauss':
+    fit_signal = fit_dcb_gauss if args.sig_fit == 'dcb_gauss' else fit_dcb
+    dcb_result, m_dcb = fit_signal(
         masses, xmin=args.xmin, xmax=args.xmax, nbins=args.nbins,
         mean_init=args.mean_init, sigma_init=sigma_init,
         alphaL_init=tail_init[0], nL_init=tail_init[1],
@@ -272,7 +277,7 @@ if not args.gauss_only:
     if args.tail_prior:
         dcb_result['meta']['tail_prior_from'] = args.tail_prior
         dcb_result['meta']['tail_prior_factor'] = args.tail_prior_factor
-    fits.append(('dcb', dcb_result, dcb_text))
+    fits.append((args.sig_fit, dcb_result, dcb_text))
 
 # --- Write -------------------------------------------------------------------
 

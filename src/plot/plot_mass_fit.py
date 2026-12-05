@@ -5,7 +5,7 @@ Fit + pull plots of mass-fit result dicts (fit_gauss / fit_dcb / a per-bin Dalit
 stats box of the fit model:
 
     plot_fit(result, output, gauss_text)   Gaussian + Chebyshev
-    plot_fit(result, output, dcb_text)     DCB + Chebyshev
+    plot_fit(result, output, dcb_text)     DCB + Chebyshev, or DCB + Gaussian + Chebyshev
 """
 
 import math
@@ -48,7 +48,9 @@ def gauss_text(params, chi2_per_ndof):
 
 
 def dcb_text(params, chi2_per_ndof):
-    """Stats box of a DCB + Chebyshev fit: (plot_text, term_text)."""
+    """Stats box of a DCB + Chebyshev fit: (plot_text, term_text). For a DCB + Gaussian fit (params
+    with sigma_gauss of fit_dcb_gauss.gauss_width_from_fit) the DCB width is σ_DCB, and the box also
+    gives the Gaussian's width σ_G and its share of the signal f_G."""
     mean, mean_err   = plot_utils.val_err(params['mean'])
     sigma, sigma_err = plot_utils.val_err(params['sigma'])
     n_sig, n_sig_err = plot_utils.val_err(params['n_sig'])
@@ -61,20 +63,28 @@ def dcb_text(params, chi2_per_ndof):
 
     # Whatever key in `params` isn't one of the known signal/yield names above is a background
     # parameter (c0, c1).
-    SIGNAL_KEYS = {'mean', 'sigma', 'alphaL', 'nL', 'alphaR', 'nR', 'n_sig', 'n_bkg'}
+    SIGNAL_KEYS = {'mean', 'sigma', 'alphaL', 'nL', 'alphaR', 'nR', 'sigma_ratio', 'frac_gauss',
+                   'sigma_gauss', 'n_sig', 'n_bkg'}
+    is_dcb_gauss = 'sigma_gauss' in params
     bkg_row = [(name, name, *plot_utils.val_err(params[name]), '.3f', '')
                for name in params if name not in SIGNAL_KEYS]
 
     # Rows of (latex_symbol, plain_symbol, value, error, format string, unit)
     stats = [
         [(r'\mu', 'μ', mean, mean_err, '.2f', 'MeV')],
-        [(r'\sigma', 'σ', sigma, sigma_err, '.2f', 'MeV')],
+        [(r'\sigma_{DCB}', 'σ_DCB', sigma, sigma_err, '.2f', 'MeV') if is_dcb_gauss
+         else (r'\sigma', 'σ', sigma, sigma_err, '.2f', 'MeV')],
         [(r'\alpha_L', 'α_L', alphaL, alphaL_err, '.2f', ''),
          (r'n_L', 'n_L', nL, nL_err, '.1f', '')],
         [(r'\alpha_R', 'α_R', alphaR, alphaR_err, '.2f', ''),
          (r'n_R', 'n_R', nR, nR_err, '.2f', '')],
-        [(r'n_{sig}', 'n_sig', n_sig, n_sig_err, '.0f', '')],
     ]
+    if is_dcb_gauss:
+        sigma_gauss, sigma_gauss_err = plot_utils.val_err(params['sigma_gauss'])
+        frac_gauss, frac_gauss_err = plot_utils.val_err(params['frac_gauss'])
+        stats.append([(r'\sigma_G', 'σ_G', sigma_gauss, sigma_gauss_err, '.2f', 'MeV'),
+                      (r'f_G', 'f_G', frac_gauss, frac_gauss_err, '.3f', '')])
+    stats.append([(r'n_{sig}', 'n_sig', n_sig, n_sig_err, '.0f', '')])
     # n_bkg, c0 and c1 are absent from `params` when they are fixed (build_fit_figure)
     if 'n_bkg' in params:
         stats.append([(r'n_{bkg}', 'n_bkg', *plot_utils.val_err(params['n_bkg']), '.0f', '')])
@@ -197,6 +207,7 @@ def build_fit_figure(data, build_text, x_lim=None, title=None):
     # Add fit parameters to plot
     params = {name: value for name, value in data['fit']['parameters'].items()
               if name not in fixed}
+    params.update(data['fit'].get('derived', {}))
     chi2_per_ndof = data['fit']['chi2_per_ndof']
     plot_text, term_text = build_text(params, chi2_per_ndof)
     sample = plot_style.sample_label(input_file)

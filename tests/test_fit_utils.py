@@ -2,8 +2,8 @@
 Unit tests for cut_utils's fitting counterpart, src/utils/fit_utils.py.
 
 Covers shared infrastructure: run_fit's optional limits, that fit_gauss()/fit_dcb() hand back the
-fitted Minuit object, the Chebyshev background (pdf, cost and result JSON), and build_prior(). All
-toy data, no ROOT files, a fixed RNG seed.
+fitted Minuit object, the Chebyshev background (pdf, cost and result JSON), build_prior(), and the
+DCB + Gaussian (CDF, fit_dcb_gauss). All toy data, no ROOT files, a fixed RNG seed.
 """
 
 import os
@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(_here, '..', 'src', 'fit'))
 
 import fit_utils
 from fit_dcb import fit_dcb
+from fit_dcb_gauss import fit_dcb_gauss, gauss_width_from_fit
 from fit_gauss import fit_gauss
 
 XMIN, XMAX = 480.0, 620.0
@@ -270,3 +271,52 @@ def test_dcb_tails_match_the_power_law_and_stay_finite_for_large_n():
                            rtol=1e-12, atol=0)
     y = fit_utils.dcb_unnorm(t, 0.0, 1.0, 0.5, 2000.0, 0.5, 2000.0)
     assert np.all(np.isfinite(y)) and np.all(y >= 0)
+
+
+# --- DCB + Gaussian ----------------------------------------------------------
+
+def test_dcb_gauss_cdf_is_the_mixture_of_its_parts():
+    """dcb_gauss_cdf is (1 - frac_gauss) * dcb_cdf + frac_gauss * gauss_cdf of width
+    sigma_ratio * sigma, 0 at xmin and 1 at xmax."""
+    x = np.linspace(XMIN, XMAX, 141)
+    tails = (1.5, 2.0, 1.2, 3.0)
+    cdf = fit_utils.dcb_gauss_cdf(x, XMIN, XMAX, 547.9, 6.0, *tails, 2.0, 0.3)
+    expected = (0.7 * fit_utils.dcb_cdf(x, XMIN, XMAX, 547.9, 6.0, *tails)
+                + 0.3 * fit_utils.gauss_cdf(x, XMIN, XMAX, 547.9, 12.0))
+    assert cdf == pytest.approx(expected)
+    assert cdf[0] == pytest.approx(0.0, abs=1e-12)
+    assert cdf[-1] == pytest.approx(1.0)
+
+
+def test_fit_dcb_gauss_recovers_toy_width_ratio_and_share():
+    """Two Gaussians with one mean (sigma 6 and 12 MeV, 20% in the wide one) + flat background:
+    with the DCB tails fixed far out, fit_dcb_gauss finds sigma_ratio 2 and frac_gauss 0.2 within
+    3 fit errors."""
+    rng = np.random.default_rng(5)
+    vals = np.concatenate([rng.normal(547.9, 6.0, 32000),
+                           rng.normal(547.9, 12.0, 8000),
+                           rng.uniform(XMIN, XMAX, 20000)])
+    fixed = {'alphaL': 5.0, 'nL': 5.0, 'alphaR': 5.0, 'nR': 5.0}
+    result, m = fit_dcb_gauss(vals, xmin=XMIN, xmax=XMAX, nbins=140, sigma_init=6.0,
+                              fixed_params=fixed)
+    assert m.valid
+    assert result['meta']['model'] == 'dcb_gauss'
+    for name, true_value in (('sigma_ratio', 2.0), ('frac_gauss', 0.2)):
+        assert abs(m.values[name] - true_value) < 3 * m.errors[name]
+
+
+def test_gauss_width_from_fit_propagates_the_covariance():
+    """sigma_gauss = sigma_ratio * sigma, its error from the gradient and the covariance of sigma
+    and sigma_ratio; nan without a covariance."""
+    names = ['mean', 'sigma', 'sigma_ratio', 'frac_gauss']
+    cov = np.diag([0.01, 0.04, 0.0009, 0.0004])
+    cov[1, 2] = cov[2, 1] = 0.003
+    fit = {'parameters': {'mean': {'value': 548.0}, 'sigma': {'value': 10.0},
+                          'sigma_ratio': {'value': 1.5}, 'frac_gauss': {'value': 0.3}},
+           'covariance': {'names': names, 'matrix': cov.tolist()}}
+    sigma_gauss = gauss_width_from_fit(fit)['sigma_gauss']
+    assert sigma_gauss['value'] == pytest.approx(15.0)
+    assert sigma_gauss['error'] == pytest.approx(
+        np.sqrt(1.5**2 * 0.04 + 10.0**2 * 0.0009 + 2 * 1.5 * 10.0 * 0.003))
+    fit['covariance'] = None
+    assert np.isnan(gauss_width_from_fit(fit)['sigma_gauss']['error'])

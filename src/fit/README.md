@@ -32,13 +32,16 @@ It writes into `--outdir`:
 
 - `selection.json`: the selection settings, the events dropped as malformed, the candidates TOS on each trigger line, and the cutflow
 - `results_gauss.json`, `gauss_mass_fit.png` (not with `--sigma-prior`)
-- `results_dcb.json`, `dcb_mass_fit.png` (not with `--gauss-only`)
+- `results_dcb.json`, `dcb_mass_fit.png` (`--sig-fit dcb`, the default)
+- `results_dcb_gauss.json`, `dcb_gauss_mass_fit.png` (`--sig-fit dcb_gauss`)
+
+`--sig-fit dcb_gauss` fits a DCB + Gaussian signal in place of the DCB (`fit_dcb_gauss.py`, `fit_utils.dcb_gauss_cdf`). Its stats box gives the DCB width σ_DCB, the Gaussian width σ_G and the Gaussian share f_G. σ_G = r·σ_DCB is stored in `results_dcb_gauss.json` `fit.derived`, its error propagated through the covariance of σ_DCB and r.
 
 `--n-max N` puts an upper limit N on the DCB tail exponents n_L and n_R (no limit by default). The fit chain holds the tails with priors instead, and `run_mass_fits.sh` passes no `--n-max`.
 
 `--max-events N` reads only the first N events.
 
-Plot styling (font, colors, ticks, stats box) is set in `plot_mass_fit.py` and `plot_style.py`, not by flags. Every fit plot starts its stats box with `plot_style.sample_label` of the input path (decay, Data or MC, year), labels its points Data or MC, and counts `Candidates / (<bin width> MeV)` on its y axis (`plot_style.count_label`). The `--mc-match` fits record their fixed n_bkg, c0 and c1 in the meta `fixed_params` of `results_gauss.json` and `results_dcb.json`; their plots leave them out of the stats box and draw no background.
+Plot styling (font, colors, ticks, stats box) is set in `plot_mass_fit.py` and `plot_style.py`. Every fit plot starts its stats box with `plot_style.sample_label` of the input path (decay, Data or MC, year), labels its points Data or MC, and counts `Candidates / (<bin width> MeV)` on its y axis (`plot_style.count_label`). The `--mc-match` fits record their fixed n_bkg, c0 and c1 in the meta `fixed_params` of `results_gauss.json` and `results_dcb.json`.
 
 ## Fit chain: MC Gaussian, MC DCB, data DCB
 
@@ -65,12 +68,12 @@ python src/fit/driver_mass_fit.py 'ntuple/lhcb/eta2mumugamma/20261109/mag*/*.roo
 
 Other runs of the same driver:
 
-- data Gaussian: `driver_mass_fit.py DATA --gauss-only`, no prior
-- MC Gaussian, MC DCB: `--mc-match PID... [--gauss-only]`; without `--mc-match` the MC has candidates not matched to the signal decay, and the fits keep their Chebyshev background floating, as on data
+- data Gaussian: `driver_mass_fit.py DATA --sig-fit gauss`, no prior
+- MC Gaussian, MC DCB: `--mc-match PID... [--sig-fit gauss]`; without `--mc-match` the MC has candidates not matched to the signal decay, and the fits keep their Chebyshev background floating, as on data
 
 `--mc-match` takes the signal daughter PIDs: `-13 13` for eta -> mu+ mu-, `-13 13 22` for eta -> mu+ mu- gamma, `-13 -13 13 13` for eta -> 4mu. For an `eta2mumumumu` input path, the drivers use `selection.TOS_LINES_4MU` (HLT1 also Hlt1MultiDiMuonNoIP, HLT2 also the rebuilt Hlt2ExoticaQuadMuonNoIP) and `selection.MUON_CUTS_4MU`; every muon cut applies to all four muons. The MC-matched eta2mumugamma Gaussian starts at `--sigma-init 13`.
 
-`src/fit/run_mass_fits.sh [--channel "eta2mumu eta2mumugamma eta2mumumumu"]` runs the chain for each channel on the 20261109 ntuples into `out/<channel>/<turbo|signal>/<today>/`: the MC-matched MC (`signal/<today>/mc_matched/`) and the data DCB with its sigma and tail priors (`turbo/<today>/mc_prior/`). eta2mumumumu needs eta2mumu in the same run. The script header lists every run, input and fit; `mass_window`, `data_window` and `sigma_init` in the script set the windows and sigma starts per channel.
+`src/fit/run_mass_fits.sh [--channel "eta2mumu eta2mumugamma eta2mumumumu"] [--sig-fit dcb|dcb_gauss]` runs the chain for each channel on the 20261109 ntuples into `out/<channel>/<turbo|signal>/<today>/`: the MC-matched MC (`signal/<today>/mc_matched/`) and the data DCB with its sigma and tail priors (`turbo/<today>/mc_prior/`). eta2mumumumu needs eta2mumu in the same run. The script header lists every run, input and fit; `mass_window`, `data_window` and `sigma_init` in the script set the windows and sigma starts per channel.
 
 ### Fit stages
 
@@ -79,7 +82,7 @@ Each stage is MIGRAD then HESSE (and MIGRAD and HESSE once more if the fit has n
 | fit | stage 1 | stage 2 |
 |---|---|---|
 | Gaussian | every parameter not fixed floats | none |
-| DCB | alphaL, nL, alphaR, nR fixed at their start values (the MC values with `--tail-prior`); mean, sigma and the parameters not fixed float | every parameter not fixed floats, from the stage-1 values |
+| DCB, DCB + Gaussian | alphaL, nL, alphaR, nR fixed at their start values (the MC values with `--tail-prior`); mean, sigma (and sigma_ratio, frac_gauss) and the parameters not fixed float | every parameter not fixed floats, from the stage-1 values |
 
 With `--mc-match`, n_bkg, c0 and c1 are fixed at 0 in every stage of both fits. The priors (`--sigma-prior`, `--tail-prior`) are terms of the DCB cost in both stages; in stage 1 the tails sit at the centre of their prior.
 
