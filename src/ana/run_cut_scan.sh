@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stepwise scan of the offline cuts (src/ana/scan_cuts.py) on the 20261109 ntuples, and the
 # cut-step figures (src/plot/plot_cut_steps.py, data) of the chosen cuts, into --outdir
-# (default out/explain/<today>/cut_scan/):
+# (default out/studies/<today>/cut_scan/):
 #
 #   1. eta2mumu: muon cuts, one quantity per step                    eta2mumu/
 #   2. eta2mumu data cut steps with the muon cuts of 1                eta2mumu/cut_steps/
@@ -23,15 +23,14 @@
 #
 # Usage:
 #   src/ana/run_cut_scan.sh [--outdir DIR] [--channel "eta2mumu eta2mumugamma eta2mumumumu"]
-#       [--fom sqrt_b|sqrt_s_plus_b] [--max-events N] [--max-points N]
-# (--fom: the figure of merit that chooses each step, S / sqrt(B) by default; scan_cuts.py)
+#       [--max-events N] [--max-points N]
 
 set -eo pipefail
 cd "$(dirname "$0")/../.."
 PY=.venv/bin/python
 export MPLBACKEND=Agg   # figures are only saved
 NTUPLE=20261109
-OUT=out/explain/$(date +%Y%m%d)/cut_scan
+OUT=out/studies/$(date +%Y%m%d)/cut_scan
 CHANNELS="eta2mumu eta2mumugamma eta2mumumumu"
 SCAN_ARGS=()
 EVENT_ARGS=()
@@ -41,7 +40,6 @@ while [ $# -gt 0 ]; do
         --channel) CHANNELS=$2; shift 2 ;;
         --max-events) SCAN_ARGS+=(--max-events "$2"); EVENT_ARGS+=(--max-events "$2"); shift 2 ;;
         --max-points) SCAN_ARGS+=(--max-points "$2"); shift 2 ;;
-        --fom) SCAN_ARGS+=(--fom "$2"); shift 2 ;;
         *) echo "unknown argument: $1"; exit 1 ;;
     esac
 done
