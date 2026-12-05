@@ -16,7 +16,8 @@ daughters, and only the branches the drivers read.
          including events with no candidate), events kept and candidates kept
 
 The selection is driver_mass_fit's for eta -> mu+ mu- and eta -> mu+ mu- gamma
-(selection.TOS_LINES), without an MC match. drop_malformed checks every branch written.
+(selection.TOS_LINES, MUON_CUTS, PHOTON_CUTS), without an MC match. drop_malformed checks every
+branch written.
 
 An MC skim is never the input of an MC-matched run (--mc-match): the MC match is the first cut of
 every MC-matched run, before TOS, the muon cuts and the candidate pick, and a skim has already
@@ -83,7 +84,9 @@ def candidate_mask(tree, tos_lines, window, seed):
     events['skim_index'] = np.arange(len(events))
     events['prt_tight_mu'] = cut_utils.align_muons(events, 'prt_tight_mu')   # one entry per daughter
     events, drop_report = cut_utils.drop_malformed(events, tag_ref=MASS_BRANCH)
-    steps, _ = selection.cut_steps(events, MASS_BRANCH, tos_lines)
+    steps, _ = selection.cut_steps(events, MASS_BRANCH, tos_lines,
+                                   muon_cuts=selection.MUON_CUTS,
+                                   photon_cuts=selection.PHOTON_CUTS)
 
     picked = cut_utils.random_candidate_mask(steps[-1][1], seed)
     steps.append(('random candidate', picked))
@@ -108,10 +111,10 @@ def keep_candidates(tree, keep):
 
     Returns {field: awkward array}.
     """
-    daughter_keep = cut_utils.follow(tree, keep, 'prt_idx_mom')
-
     tree = ak.with_field(tree, cut_utils.align_muons(tree, 'prt_tight_mu', fill_value=-1.0),
                          'prt_tight_mu')
+    daughter_keep = cut_utils.follow(tree, keep, 'prt_idx_mom')
+
     # Index of each candidate among the kept ones of its event, e.g. [[F, T, T]] -> [[0, 0, 1]]
     n_candidates = ak.to_numpy(ak.num(keep))
     flat_keep = ak.to_numpy(ak.flatten(keep)).astype(np.int64)
