@@ -40,18 +40,17 @@ MIRRORED  = {'>': '<', '>=': '<=', '<': '>', '<=': '>='}
 
 # Muon cuts of eta -> mu+ mu- and eta -> mu+ mu- gamma: the acceptance and IsMuonTight, then the
 # cut chosen step by step by src/ana/scan_cuts.py (S / sqrt(S + B) of the eta -> mu+ mu- data mass
-# fit), ProbNNmu at the Hlt2ExoticaPrmptDiMuonTurbo threshold; every other quantity stays at the
-# trigger's requirement. Every muon daughter must pass each; a non-muon daughter passes. pt and p
-# in MeV; ip_chi2 is -1 where no PV is stored.
-MUON_CUTS = ['2 < eta < 4.5', 'tight_mu > 0.5', 'pnn_mu > 0.8']
-# eta -> 4mu: the acceptance, then the cut chosen step by step by src/ana/scan_cuts.py
-# (S / sqrt(S + B) of its count estimate), on top of the ntuple's requirements on every muon
-# (ProbNNmu > 0.4, pT > 250 MeV, p > 3 GeV)
-MUON_CUTS_4MU = ['2 < eta < 4.5', 'prb_ghost < 0.1']
+# fit), ProbNNmu; every other quantity stays at the trigger's requirement. Every muon daughter must
+# pass each; a non-muon daughter passes. pt and p in MeV.
+MUON_CUTS = ['2 < eta < 4.5', 'tight_mu > 0.5', 'pnn_mu > 0.85']
+# eta -> 4mu: the acceptance, then the cuts chosen step by step by src/ana/scan_cuts.py
+# (S / sqrt(S + B) of the eta -> 4mu data mass fit), on top of the ntuple's requirements on every
+# muon (ProbNNmu > 0.4, pT > 250 MeV, p > 3 GeV)
+MUON_CUTS_4MU = ['2 < eta < 4.5', 'prb_ghost < 0.05', '0 <= ip_chi2 < 9', 'pt > 300', 'p > 3500']
 # Photon cuts of eta -> mu+ mu- gamma: chosen step by step by src/ana/scan_cuts.py (S / sqrt(S + B)
 # of the eta -> mu+ mu- gamma data mass fit) on top of MUON_CUTS. Every photon daughter must pass
 # each; a non-photon daughter passes. pt and p in MeV.
-PHOTON_CUTS = ['pt > 600', 'p > 5000']
+PHOTON_CUTS = ['pt > 750', 'p > 5000']
 
 # TOS lines per trigger level.
 TOS_LINES = {
@@ -59,13 +58,12 @@ TOS_LINES = {
     'HLT1': ['tag_hlt1_tos0'],                    # Hlt1DiMuonNoIP
     'HLT2': ['tag_hlt2_tos0'],                    # Hlt2ExoticaPrmptDiMuonTurbo
 }
-# eta -> 4mu: HLT1 also Hlt1MultiDiMuonNoIP (two dimuon pairs), HLT2 also Hlt2ExoticaQuadMuonNoIP
-# on its candidates rebuilt offline (a Full-stream line: tag_hlt2_tos4 is -1 in Turbo data)
+# Hlt2ExoticaQuadMuonNoIP is rebuilt offline (a Full-stream line: tag_hlt2_tos4 is -1 in Turbo data)
 TOS_LINES_4MU = {**TOS_LINES,
                  'HLT1': ['tag_hlt1_tos0', 'tag_hlt1_tos2'],          # + Hlt1MultiDiMuonNoIP
                  'HLT2': ['tag_hlt2_tos0', 'tag_hlt2_rebuilt_tos4']}  # + Hlt2ExoticaQuadMuonNoIP
-# Displaced: HLT2 Hlt2ExoticaDisplDiMuon on its candidates rebuilt offline (a Full-stream line:
-# tag_hlt2_tos3 is -1 in Turbo data) in place of the prompt line
+# Hlt2ExoticaDisplDiMuon is rebuilt offline (a Full-stream line: tag_hlt2_tos3 is -1 in Turbo data)
+# Used in place of the prompt line.
 TOS_LINES_DISPLACED = {**TOS_LINES,
                        'HLT2': ['tag_hlt2_rebuilt_tos3']}   # Hlt2ExoticaDisplDiMuon
 
