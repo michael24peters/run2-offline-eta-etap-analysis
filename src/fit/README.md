@@ -111,6 +111,25 @@ Nothing in `cut_utils` prints. `drop_malformed()` and `tos_mask()` return their 
 
 When following `mc_idx_mom`, AND in `cut_utils.valid(tree, 'mc_idx_mom')` first. A generator particle with no mother stores -1, which `follow()` treats as a real index, with no error, and so returns the wrong entry. `reduce()` leaves negative indices out of the aggregation.
 
+## η′ → μ⁺μ⁻ sideband fit (blinded)
+
+η′ → μ⁺μ⁻ is blinded in 945–970 MeV of `tag_dtf_m` (m_η′ ± 5σ, σ of the η → μ⁺μ⁻ data DCB, rounded outward). Two steps:
+
+```bash
+# 1. Sideband ntuple: every branch, only the candidates in 865-945 and 970-1005 MeV (SIDEBANDS),
+#    their daughters, prt_idx_mom renumbered (skim.keep_candidates); no selection
+python src/root/sidebands.py 'ntuple/lhcb/eta2mumu/20261109/mag*/*.root' \
+    ntuple/lhcb/eta2mumu/20261109/sidebands_etap.root
+
+# 2. Chebyshev fit to the sidebands of 870-980 MeV in 0.5 MeV bins, the 945-970 MeV bins
+#    (BLINDED) masked out of the likelihood
+python src/fit/driver_sideband_fit.py ntuple/lhcb/eta2mumu/20261109/sidebands_etap.root \
+    --outdir OUT --sigma-from out/eta2mumu/turbo/20261201/mc_prior/results_dcb.json \
+    [--xmin 870] [--xmax 980] [--nbins 220]
+```
+
+`driver_sideband_fit.py` applies the selection of `driver_mass_fit.py` (`TOS_LINES`, `MUON_CUTS`, random candidate) and writes `selection.json`, `results_sideband.json` and `sideband_fit.png`. The Chebyshev is normalised over the whole window, blinded region included, so `n_bkg` and the fitted shape extrapolate into it. `results_sideband.json` adds an `extrapolation` block: the background in 945–970 MeV and in m_η′ ± 2σ (σ from `--sigma-from`), `n_bkg` times the Chebyshev CDF difference (`fit_sideband.background_count`), with its error from the fit covariance. The figure shows data in the sidebands only and the fit dashed across the blinded region.
+
 ## Known ntuple quirks
 
 Properties of the ntuple productions that the selection depends on.
@@ -144,7 +163,7 @@ The limits are an identity on the four-vectors, so the fitted mass must come fro
 
 Per bin, the Chebyshev's [-1, 1] variable spans the bin's reachable mass range (where f > 0), not [xmin, xmax], so per-bin c0/c1 are not comparable to the global fit's. The plain Chebyshev can still go negative inside the reachable region; the fit floors it at `fit_utils.BKG_FLOOR`, and `bkg_goes_negative` flags any bin where that happened.
 
-Each bin is fit twice. In the first fit, mean and sigma start at the global fit's values under a `NormalConstraint` prior: the global fit's mean/sigma covariance, with the mean stdev times `MEAN_PRIOR_FACTOR` (x5) and the sigma stdev times `SIGMA_PRIOR_FACTOR` (x5) of `driver_dalitz.py` (`fit_dalitz(mean_prior_factor=, sigma_prior_factor=)`). The refit starts every parameter at the first fit's value, valid or not, with mean and sigma under a prior centred on the global fit's values: its mean/sigma covariance with the stdevs times `REFIT_PRIOR_FACTORS` (x200, x200; `fit_dalitz(refit_prior_factors=)`). The refit is the bin's result.
+In each bin, mean and sigma start at the global fit's values under a `NormalConstraint` prior: the global fit's mean/sigma covariance, with the mean stdev times `MEAN_PRIOR_FACTOR` (x200) and the sigma stdev times `SIGMA_PRIOR_FACTOR` (x200) of `driver_dalitz.py` (`fit_dalitz(mean_prior_factor=, sigma_prior_factor=)`).
 
 The global fit carries a widened tail prior (`--tail-prior`). The prior is the `fit` block of any results JSON: the data DCB fit of `driver_mass_fit.py` (`results_dcb.json`), or the global fit of a `driver_dalitz.py --mc-match` run (`dalitz_fit_<factor>.json`). `--n-max` caps n_L and n_R of the global fit.
 
